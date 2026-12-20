@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>αlpha game center</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuentes: Inter y JetBrains Mono para los índices -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Fondo negro puro (#000000) con cuadrícula sutil de puntos grises cada 28px */
+        body {
+            background-color: #000000;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+            background-size: 28px 28px;
+            color: #ffffff;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Canvas de partículas arcanas de fondo */
+        #fantasyParticles {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        main, footer {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Interruptor toggle estilo píldora minimalista */
+        .toggle-track {
+            width: 38px;
+            height: 20px;
+            border-radius: 9999px;
+            background-color: #1f1f1f;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            position: relative;
+            transition: background-color 0.25s ease, border-color 0.25s ease;
+        }
+        .toggle-track.is-on {
+            background-color: rgba(255, 110, 199, 0.24);
+            border-color: #ff6ec7;
+        }
+        .toggle-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 9999px;
+            background-color: #a0a0a0;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.25s ease, background-color 0.25s ease;
+        }
+        .toggle-track.is-on .toggle-thumb {
+            transform: translateX(18px);
+            background-color: #ff6ec7;
+        }
+
+        /* Contenedor del stack vertical */
+        .slider-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            width: 100%;
+            max-width: 680px;
+        }
+
+        /* Tarjeta base del slider: solo se animan propiedades compositables */
+        .game-card {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease, margin 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background-color: rgba(14, 14, 14, 0.88);
+            will-change: transform, opacity;
+        }
+
+        /* Tarjeta ACTIVA */
+        .game-card.is-active {
+            background-color: rgba(20, 20, 20, 0.95);
+            border-color: rgba(255, 110, 199, 0.38);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 36px rgba(255, 110, 199, 0.12);
+            opacity: 1;
+            transform: translateZ(0) scale(1);
+            margin-left: 0;
+            margin-right: 0;
+            z-index: 10;
+        }
+
+        /* Barra vertical brillante color ROSA pegada al borde izquierdo de la tarjeta activa */
+        .active-left-bar {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background-color: #ff6ec7;
+            box-shadow: 0 0 16px rgba(255, 110, 199, 0.75);
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+        .game-card.is-active .active-left-bar {
+            opacity: 1;
+        }
+
+        /* Tarjetas INACTIVAS: sin blur en transición para evitar parpadeo en Chromium */
+        .game-card.is-inactive {
+            cursor: pointer;
+            opacity: 0.44;
+            transform: translateZ(0) scale(0.965);
+            margin-left: 12px;
+            margin-right: 12px;
+        }
+        .game-card.is-inactive:hover,
+        .game-card.is-inactive:focus-visible {
+            opacity: 0.76;
+            border-color: rgba(255, 110, 199, 0.28);
+            outline: none;
+        }
+
+        /* Portada con filtro monocromático sutil para mantener cohesión */
+        .cover-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: grayscale(35%) contrast(1.06);
+            transition: filter 0.25s ease, transform 0.3s ease;
+        }
+        .game-card.is-active .cover-img {
+            filter: grayscale(10%) contrast(1.08);
+        }
+
+        /* Botón Play circular translúcido con acento rosa */
+        .play-btn {
+            background: rgba(255, 110, 199, 0.14);
+            border: 1px solid rgba(255, 110, 199, 0.55);
+            color: #ffffff;
+            transition: background-color 0.2s ease, transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .play-btn:hover {
+            background: rgba(255, 110, 199, 0.28);
+            border-color: #ff6ec7;
+            box-shadow: 0 0 18px rgba(255, 110, 199, 0.35);
+            transform: scale(1.06);
+        }
+
+        /* Barra de progreso minimalista de auto-avance */
+        .progress-track {
+            height: 3px;
+            border-radius: 9999px;
+            background-color: rgba(255, 255, 255, 0.12);
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background-color: #ff6ec7;
+            border-radius: 9999px;
+            transition: width 0.1s linear;
+        }
+
+        /* Botones circulares ▲ y ▼ */
+        .nav-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 9999px;
+            background-color: rgba(20, 20, 20, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+        }
+        .nav-circle:hover {
+            background-color: rgba(255, 110, 199, 0.14);
+            border-color: rgba(255, 110, 199, 0.6);
+            color: #ff6ec7;
+            transform: translateY(-1px);
+        }
+        .nav-circle:active {
+            transform: scale(0.95);
+        }
+
+        /* Modo cine en el modal lanzador */
+        #launcherContainer.is-cinema #launcherHeader,
+        #launcherContainer.is-cinema #launcherFooter {
+            display: none;
+        }
+        #launcherContainer.is-cinema {
+            border-radius: 0;
+            border-color: transparent;
+            max-width: 100%;
+            width: 100%;
+            height: 100vh;
+        }
+        .cinema-hud-bar {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        #launcherContainer.is-cinema:hover .cinema-hud-bar,
+        #launcherContainer.is-cinema.show-hud .cinema-hud-bar {
+            opacity: 1;
+            pointer-events: auto;
+        }
+    </style>
+</head>
+<body class="flex flex-col antialiased selection:bg-[#ff6ec7] selection:text-black">
+
+    <!-- CAPA DE PARTÍCULAS ARCANAS DE FANTASÍA -->
+    <canvas id="fantasyParticles" aria-hidden="true"></canvas>
+
+    <!-- CONTENIDO PRINCIPAL: TÍTULO + TOGGLE + SLIDER VERTICAL -->
+    <main class="flex-1 w-full max-w-4xl mx-auto px-5 sm:px-8 py-10 sm:py-14 flex flex-col items-center">
+
+        <!-- Título principal y subtítulo -->
+        <div class="w-full max-w-[680px] mb-6 text-left">
+            <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+                <span class="text-[#ff6ec7]">α</span>lpha game center
+            </h1>
+            <p class="mt-1.5 text-sm text-[#a0a0a0]">
+                Colección interactiva de juegos HTML
+            </p>
+
+            <!-- Interruptor Toggle: Vista automática -->
+            <div class="mt-5 flex items-center justify-between gap-4">
+                <button type="button" id="autoToggleBtn" onclick="toggleAutoPlay()"
+                        aria-pressed="false"
+                        class="inline-flex items-center gap-3 group focus:outline-none">
+                    <span id="autoToggleTrack" class="toggle-track">
+                        <span class="toggle-thumb"></span>
+                    </span>
+                    <span class="text-xs sm:text-sm text-[#a0a0a0] group-hover:text-white transition-colors">
+                        Vista automática
+                    </span>
+                </button>
+
+                <span id="counterLabel" class="font-mono text-xs text-[#ff6ec7]">
+                    01 / 05
+                </span>
+            </div>
+        </div>
+
+        <!-- Stack Vertical de Tarjetas (Slider) -->
+        <div id="sliderStack" class="slider-stack" aria-label="Selector vertical de juegos">
+            <!-- Tarjetas renderizadas dinámicamente por JavaScript -->
+        </div>
+
+        <!-- Botones circulares de navegación ▲ y ▼ debajo del stack -->
+        <div class="mt-8 flex items-center justify-center gap-3">
+            <button type="button" onclick="stepGame(-1)" aria-label="Juego anterior" class="nav-circle">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 6l-8 12h16z"/>
+                </svg>
+            </button>
+            <button type="button" onclick="stepGame(1)" aria-label="Siguiente juego" class="nav-circle">
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 18l8-12H4z"/>
+                </svg>
+            </button>
+        </div>
+
+        <p class="mt-4 text-[11px] text-[#666666] text-center">
+            Usa <span class="font-mono text-[#ff6ec7]">↑</span> <span class="font-mono text-[#ff6ec7]">↓</span> o la rueda del mouse para navegar · <span class="font-mono text-[#ff6ec7]">Enter</span> para jugar
+        </p>
+    </main>
+
+    <!-- FOOTER MINIMALISTA -->
+    <footer class="w-full max-w-5xl mx-auto px-5 sm:px-8 py-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#666666]">
+        <div>© 2026 <span class="text-[#ff6ec7]">α</span>lpha game center</div>
+        <div class="flex items-center gap-5">
+            <a href="https://al45984joseamn.github.io/alpha/" target="_blank" rel="noopener noreferrer"
+               class="text-[#a0a0a0] hover:text-[#ff6ec7] transition-colors">alpha</a>
+            <button type="button" onclick="resetDefaults()" class="text-[#a0a0a0] hover:text-[#ff6ec7] transition-colors">
+                Restaurar lista
+            </button>
+        </div>
+    </footer>
+
+    <!-- MODAL LANZADOR DE JUEGO (iframe) -->
+    <div id="launcherModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-black/90 backdrop-blur-sm"
+         role="dialog" aria-modal="true" aria-labelledby="launchTitle">
+        <div id="launcherContainer" class="w-full max-w-5xl h-[86vh] bg-[#0a0a0a] border border-[#ff6ec7]/35 rounded-2xl overflow-hidden flex flex-col shadow-2xl relative">
+            <!-- Barra superior del modal -->
+            <div id="launcherHeader" class="px-4 sm:px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                <div class="min-w-0 flex items-center gap-3">
+                    <div class="w-12 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
+                        <img id="launchThumb" src="" alt="" class="w-full h-full object-cover">
+                    </div>
+                    <span id="launchIndex" class="font-mono text-xs text-[#ff6ec7] border border-[#ff6ec7]/40 px-2 py-0.5 rounded">01</span>
+                    <div class="min-w-0">
+                        <h2 id="launchTitle" class="text-sm sm:text-base font-semibold text-white truncate"></h2>
+                        <p id="launchGenre" class="text-[11px] text-[#a0a0a0] truncate"></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="hudToggleBtn" onclick="toggleCinemaHud()" title="Modo cine (ocultar HUD)"
+                            aria-pressed="false"
+                            class="px-3 py-1.5 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-xs text-white transition-colors">
+                        HUD
+                    </button>
+                    <button type="button" onclick="reloadGameIframe()" title="Recargar"
+                            class="px-3 py-1.5 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-xs text-white transition-colors">
+                        ↻ <span class="hidden sm:inline">Recargar</span>
+                    </button>
+                    <button type="button" onclick="toggleLauncherFullscreen()" title="Pantalla completa"
+                            class="px-3 py-1.5 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-xs text-white transition-colors">
+                        ⛶ <span class="hidden sm:inline">Pantalla completa</span>
+                    </button>
+                    <a id="launchNewTab" href="#" target="_blank" rel="noopener noreferrer"
+                       class="px-3 py-1.5 rounded-full bg-[#ff6ec7] text-black hover:bg-[#ff8ad2] text-xs font-semibold transition-colors">
+                        Nueva pestaña ↗
+                    </a>
+                    <button type="button" onclick="closeLauncher()" aria-label="Cerrar lanzador"
+                            class="w-8 h-8 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-white flex items-center justify-center text-sm transition-colors">
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Controles flotantes visibles solo en modo cine -->
+            <div class="cinema-hud-bar absolute top-3 right-3 z-20 flex items-center gap-2 bg-black/80 border border-white/15 rounded-full px-2.5 py-1.5 backdrop-blur-sm">
+                <button type="button" onclick="toggleCinemaHud()"
+                        class="px-2.5 py-1 rounded-full text-[11px] text-white hover:text-[#ff6ec7] transition-colors">
+                    Mostrar HUD
+                </button>
+                <button type="button" onclick="reloadGameIframe()" title="Recargar"
+                        class="px-2 py-1 rounded-full text-[11px] text-white hover:text-[#ff6ec7] transition-colors">
+                    ↻
+                </button>
+                <button type="button" onclick="closeLauncher()" aria-label="Cerrar lanzador"
+                        class="w-6 h-6 rounded-full text-xs text-white hover:text-[#ff6ec7] flex items-center justify-center transition-colors">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Área del iframe -->
+            <div class="flex-1 bg-black relative">
+                <iframe id="launchIframe" src="" class="w-full h-full border-0" title="Juego HTML"></iframe>
+            </div>
+
+            <!-- Pie del modal -->
+            <div id="launcherFooter" class="px-4 sm:px-5 py-2.5 border-t border-white/10 flex items-center justify-between gap-3 text-[11px] text-[#666666] shrink-0">
+                <span id="launchDescription" class="truncate text-[#a0a0a0] max-w-[55%]"></span>
+                <span class="truncate font-mono text-[#666666]" id="launchPathLabel"></span>
+                <span class="shrink-0">Esc para cerrar</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificación discreta -->
+    <div id="toast" role="status" aria-live="polite"
+         class="fixed top-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-[#141414] border border-[#ff6ec7]/50 text-xs text-white shadow-xl"></div>
+
+    <script>
+        /* =========================================================
+           0. PARTÍCULAS ARCANAS CON PARALLAX SUTIL AL CURSOR
+           ========================================================= */
+        (function initFantasyParticles() {
+            const canvas = document.getElementById('fantasyParticles');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            let width = 0;
+            let height = 0;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+            let particles = [];
+            let pointerTargetX = 0;
+            let pointerTargetY = 0;
+            let pointerCurrentX = 0;
+            let pointerCurrentY = 0;
+
+            const PALETTE = [
+                { r: 255, g: 110, b: 199 },
+                { r: 204, g: 158, b: 255 },
+                { r: 156, g: 224, b: 255 },
+                { r: 255, g: 244, b: 252 }
+            ];
+
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function createParticle(randomY = true) {
+                const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+                const roll = Math.random();
+                const kind = roll < 0.34 ? 'sigil' : roll < 0.62 ? 'halo' : 'orb';
+                const depth = 0.35 + Math.random() * 0.85;
+
+                return {
+                    kind,
+                    depth,
+                    x: Math.random() * width,
+                    y: randomY ? Math.random() * height : height + 28,
+                    size: kind === 'sigil'
+                        ? 6 + Math.random() * 7
+                        : kind === 'halo'
+                            ? 4 + Math.random() * 5.5
+                            : 1.5 + Math.random() * 2.4,
+                    vx: (Math.random() - 0.5) * 0.22,
+                    vy: -(0.12 + Math.random() * 0.32),
+                    angle: Math.random() * Math.PI * 2,
+                    spin: (Math.random() - 0.5) * 0.018,
+                    phase: Math.random() * Math.PI * 2,
+                    pulseSpeed: 0.01 + Math.random() * 0.018,
+                    swayAmp: 0.3 + Math.random() * 0.7,
+                    baseAlpha: kind === 'sigil' ? 0.22 : kind === 'halo' ? 0.18 : 0.34,
+                    trail: [],
+                    color
+                };
+            }
+
+            function seedParticles() {
+                const count = Math.min(44, Math.max(20, Math.floor((width * height) / 38000)));
+                particles = Array.from({ length: count }, () => createParticle(true));
+            }
+
+            function drawSigil(p, drawX, drawY, alpha) {
+                ctx.save();
+                ctx.translate(drawX, drawY);
+                ctx.rotate(p.angle);
+                ctx.strokeStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${alpha})`;
+                ctx.lineWidth = 1;
+
+                const r = p.size;
+                ctx.beginPath();
+                ctx.moveTo(0, -r);
+                ctx.lineTo(r * 0.72, 0);
+                ctx.lineTo(0, r);
+                ctx.lineTo(-r * 0.72, 0);
+                ctx.closePath();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawHalo(p, drawX, drawY, alpha) {
+                ctx.save();
+                ctx.translate(drawX, drawY);
+                ctx.rotate(p.angle);
+                ctx.strokeStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${alpha})`;
+                ctx.lineWidth = 1.1;
+                ctx.setLineDash([4, 5]);
+                ctx.beginPath();
+                ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            function drawOrb(p, drawX, drawY, offsetX, offsetY, alpha) {
+                for (let t = 0; t < p.trail.length; t++) {
+                    const pt = p.trail[t];
+                    const ratio = (t + 1) / p.trail.length;
+                    ctx.fillStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${alpha * ratio * 0.25})`;
+                    ctx.beginPath();
+                    ctx.arc(pt.x + offsetX, pt.y + offsetY, p.size * ratio * 0.85, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const glowR = p.size * 4.2;
+                const grad = ctx.createRadialGradient(drawX, drawY, 0, drawX, drawY, glowR);
+                grad.addColorStop(0, `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${alpha})`);
+                grad.addColorStop(1, `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, 0)`);
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(drawX, drawY, glowR, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            function render() {
+                ctx.clearRect(0, 0, width, height);
+
+                if (!reducedMotion) {
+                    pointerCurrentX += (pointerTargetX - pointerCurrentX) * 0.045;
+                    pointerCurrentY += (pointerTargetY - pointerCurrentY) * 0.045;
+                }
+
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    if (!reducedMotion) {
+                        p.phase += p.pulseSpeed;
+                        p.angle += p.spin;
+                        p.x += p.vx + Math.sin(p.phase * 0.8) * p.swayAmp * 0.16;
+                        p.y += p.vy;
+
+                        if (p.kind === 'orb') {
+                            p.trail.push({ x: p.x, y: p.y });
+                            if (p.trail.length > 7) p.trail.shift();
+                        }
+
+                        if (p.y < -36 || p.x < -36 || p.x > width + 36) {
+                            particles[i] = createParticle(false);
+                            continue;
+                        }
+                    }
+
+                    const offsetX = pointerCurrentX * 18 * p.depth;
+                    const offsetY = pointerCurrentY * 14 * p.depth;
+                    const drawX = p.x + offsetX;
+                    const drawY = p.y + offsetY;
+
+                    const pulse = 0.55 + 0.45 * Math.sin(p.phase);
+                    const alpha = Math.max(0.05, p.baseAlpha * pulse);
+
+                    if (p.kind === 'sigil') {
+                        drawSigil(p, drawX, drawY, alpha);
+                    } else if (p.kind === 'halo') {
+                        drawHalo(p, drawX, drawY, alpha);
+                    } else {
+                        drawOrb(p, drawX, drawY, offsetX, offsetY, alpha);
+                    }
+                }
+
+                if (!reducedMotion) {
+                    requestAnimationFrame(render);
+                }
+            }
+
+            window.addEventListener('pointermove', (e) => {
+                if (width === 0 || height === 0) return;
+                pointerTargetX = (e.clientX / width - 0.5) * 2;
+                pointerTargetY = (e.clientY / height - 0.5) * 2;
+            }, { passive: true });
+
+            window.addEventListener('pointerleave', () => {
+                pointerTargetX = 0;
+                pointerTargetY = 0;
+            });
+
+            resize();
+            seedParticles();
+            render();
+
+            window.addEventListener('resize', () => {
+                resize();
+                seedParticles();
+                if (reducedMotion) render();
+            });
+        })();
+
+        /* =========================================================
+           1. DATOS PRECARGADOS Y PERSISTENCIA EN localStorage
+           ========================================================= */
+        const STORAGE_KEY = 'alpha_game_center_mono_v10';
+
+        const DEFAULT_GAMES = [
+            {
+                id: 'ayakashi-ghost-guild',
+                title: 'Ayakashi: Ghost Guild',
+                genre: 'RPG / Cartas',
+                description: 'Revival web del clásico de cartas coleccionables con invocaciones, facciones, mejoras y duelos estratégicos.',
+                path: 'https://djgarrett.github.io/Ayakashi_Ghost_Guild_HTML/',
+                cover: './imagenes/AyakashiIMG.webp'
+            },
+            {
+                id: 'gran-turismo-html',
+                title: 'Gran Turismo',
+                genre: 'Carreras / Simulación',
+                description: 'Conducción en circuitos con enfoque en frenada, trazada limpia y control de velocidad en navegador.',
+                path: 'https://al45984joseamn.github.io/granTurismoHtml/',
+                cover: './imagenes/Gran_Turismo.jpg'
+            },
+            {
+                id: 'galaga',
+                title: 'Galaga',
+                genre: 'Arcade / Shoot ’em up',
+                description: 'Defensa espacial en oleadas con formaciones dinámicas, disparos rápidos y persecución de puntaje.',
+                path: 'https://al45984joseamn.github.io/galaga/',
+                cover: './imagenes/galaga.jpg'
+            },
+            {
+                id: 'galaga-clasico',
+                title: 'Galaga Clásico',
+                genre: 'Arcade / Retro',
+                description: 'Edición clásica del shooter espacial con estética retro directa y ritmo de arcade tradicional.',
+                path: 'https://al45984joseamn.github.io/galaga_clasico/',
+                cover: './imagenes/galaga_infiniteMode.jpg'
+            },
+            {
+                id: 'dark-souls-html',
+                title: 'Dark Souls',
+                genre: 'Acción / RPG',
+                description: 'Combate de alto riesgo, lectura de patrones y exploración tensa adaptados al navegador.',
+                path: 'https://al45984joseamn.github.io/darksoulsHTML/',
+                cover: './imagenes/dark_souls.jpg'
+            }
+        ];
+
+        let games = [];
+        let activeIndex = 0;
+        let autoPlay = false;
+        let autoTimer = null;
+        let progressValue = 0;
+        let toastTimeout = null;
+        let wheelLock = false;
+        let cinemaHudHidden = false;
+        const AUTO_INTERVAL_MS = 5000;
+        const PROGRESS_STEP_MS = 100;
+
+        /* =========================================================
+           2. CARGA, GUARDADO Y RENDERIZADO DEL SLIDER
+           ========================================================= */
+        function loadGames() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                games = raw ? JSON.parse(raw) : [...DEFAULT_GAMES];
+                if (!Array.isArray(games) || games.length === 0) {
+                    games = [...DEFAULT_GAMES];
+                }
+            } catch {
+                games = [...DEFAULT_GAMES];
+            }
+            activeIndex = 0;
+        }
+
+        function persistGames() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(games));
+            } catch {
+                // Ignorar fallos de cuota o modo privado
+            }
+        }
+
+        function escapeHtml(text) {
+            return String(text || '').replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
+
+        function formatIndex(num) {
+            return String(num + 1).padStart(2, '0');
+        }
+
+        function renderCoverImg(game, sizeClass) {
+            const fallback = DEFAULT_GAMES.find(g => g.id === game.id)?.cover || DEFAULT_GAMES[0].cover;
+            const src = escapeHtml(game.cover || fallback);
+            const alt = escapeHtml(game.title);
+            return `
+                <div class="${sizeClass} rounded-xl overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
+                    <img src="${src}" alt="${alt}" loading="lazy"
+                         onerror="this.onerror=null;this.src='${escapeHtml(fallback)}';"
+                         class="cover-img">
+                </div>
+            `;
+        }
+
+        function renderSlider() {
+            const stack = document.getElementById('sliderStack');
+            const total = games.length;
+
+            if (activeIndex >= total) activeIndex = 0;
+            if (activeIndex < 0) activeIndex = total - 1;
+
+            document.getElementById('counterLabel').textContent = `${formatIndex(activeIndex)} / ${String(total).padStart(2, '0')}`;
+
+            const visibleCount = Math.min(4, total);
+            let html = '';
+
+            for (let offset = 0; offset < visibleCount; offset++) {
+                const idx = (activeIndex + offset) % total;
+                const game = games[idx];
+                const isActive = offset === 0;
+                const numLabel = formatIndex(idx);
+
+                if (isActive) {
+                    html += `
+                        <article class="game-card is-active p-5 sm:p-6">
+                            <div class="active-left-bar"></div>
+
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0 flex-1">
+                                    ${renderCoverImg(game, 'w-full h-40 sm:w-44 sm:h-28')}
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <h2 class="text-base sm:text-lg font-bold text-white truncate">
+                                                ${escapeHtml(game.title)}
+                                            </h2>
+                                            <span class="font-mono text-sm font-semibold text-[#ff6ec7] tracking-wider shrink-0 sm:hidden">
+                                                ${numLabel}
+                                            </span>
+                                        </div>
+                                        <p class="text-xs sm:text-sm text-[#ff6ec7]/90 truncate mt-0.5">
+                                            ${escapeHtml(game.genre)}
+                                        </p>
+                                        <p class="text-xs text-[#a0a0a0] mt-2 leading-relaxed">
+                                            ${escapeHtml(game.description)}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <span class="hidden sm:inline font-mono text-sm font-semibold text-[#ff6ec7] tracking-wider shrink-0">
+                                    ${numLabel}
+                                </span>
+                            </div>
+
+                            <div class="my-4 h-px w-full bg-white/10"></div>
+
+                            <div class="flex items-center gap-3 sm:gap-4">
+                                <button type="button" onclick="launchGameByIndex(${idx})" aria-label="Jugar ${escapeHtml(game.title)}"
+                                        class="play-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                        <path d="M8 5v14l11-7z"/>
+                                    </svg>
+                                </button>
+
+                                <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+                                    <div class="flex items-center justify-between gap-3 text-[11px]">
+                                        <span class="text-white font-medium">Jugar ahora</span>
+                                        <span class="font-mono text-[#666666] truncate max-w-[60%]">
+                                            ${escapeHtml(game.path)}
+                                        </span>
+                                    </div>
+                                    <div class="progress-track">
+                                        <div id="activeProgressFill" class="progress-fill" style="width: ${autoPlay ? progressValue : 100}%;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </article>
+                    `;
+                } else {
+                    html += `
+                        <article class="game-card is-inactive px-5 py-3.5"
+                                 onclick="selectGame(${idx})"
+                                 onkeydown="handleCardKeydown(event, ${idx})"
+                                 role="button"
+                                 tabindex="0"
+                                 aria-label="Seleccionar ${escapeHtml(game.title)}">
+                            <div class="flex items-center justify-between gap-4">
+                                <div class="flex items-center gap-3.5 min-w-0">
+                                    ${renderCoverImg(game, 'w-16 h-12')}
+                                    <div class="min-w-0">
+                                        <h3 class="text-sm font-semibold text-white truncate">
+                                            ${escapeHtml(game.title)}
+                                        </h3>
+                                        <p class="text-xs text-[#a0a0a0] truncate">
+                                            ${escapeHtml(game.genre)}
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="font-mono text-xs text-[#666666] shrink-0">
+                                    ${numLabel}
+                                </span>
+                            </div>
+                        </article>
+                    `;
+                }
+            }
+
+            stack.innerHTML = html;
+        }
+
+        function handleCardKeydown(event, idx) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                selectGame(idx);
+            }
+        }
+
+        function selectGame(idx) {
+            activeIndex = idx;
+            progressValue = 0;
+            renderSlider();
+        }
+
+        function stepGame(delta) {
+            activeIndex = (activeIndex + delta + games.length) % games.length;
+            progressValue = 0;
+            renderSlider();
+        }
+
+        /* =========================================================
+           3. VISTA AUTOMÁTICA (AUTO-AVANCE)
+           ========================================================= */
+        function stopAutoPlay(silent = false) {
+            autoPlay = false;
+            clearInterval(autoTimer);
+            autoTimer = null;
+            progressValue = 0;
+
+            const btn = document.getElementById('autoToggleBtn');
+            const track = document.getElementById('autoToggleTrack');
+            if (btn) btn.setAttribute('aria-pressed', 'false');
+            if (track) track.classList.remove('is-on');
+
+            renderSlider();
+            if (!silent) showToast('Vista automática desactivada');
+        }
+
+        function toggleAutoPlay() {
+            if (autoPlay) {
+                stopAutoPlay(false);
+                return;
+            }
+
+            autoPlay = true;
+            progressValue = 0;
+            document.getElementById('autoToggleBtn').setAttribute('aria-pressed', 'true');
+            document.getElementById('autoToggleTrack').classList.add('is-on');
+            renderSlider();
+
+            clearInterval(autoTimer);
+            autoTimer = setInterval(() => {
+                progressValue += (PROGRESS_STEP_MS / AUTO_INTERVAL_MS) * 100;
+                const bar = document.getElementById('activeProgressFill');
+                if (bar) bar.style.width = `${Math.min(100, progressValue)}%`;
+
+                if (progressValue >= 100) {
+                    progressValue = 0;
+                    stepGame(1);
+                }
+            }, PROGRESS_STEP_MS);
+
+            showToast('Vista automática activada');
+        }
+
+        /* =========================================================
+           4. MODAL LANZADOR DE JUEGOS (iframe) Y MODO CINE
+           ========================================================= */
+        function syncCinemaState() {
+            const container = document.getElementById('launcherContainer');
+            const isFs = document.fullscreenElement === container;
+            const activeCinema = cinemaHudHidden || isFs;
+
+            container.classList.toggle('is-cinema', activeCinema);
+            const hudBtn = document.getElementById('hudToggleBtn');
+            if (hudBtn) hudBtn.setAttribute('aria-pressed', String(activeCinema));
+        }
+
+        function toggleCinemaHud() {
+            const container = document.getElementById('launcherContainer');
+            if (document.fullscreenElement === container && document.exitFullscreen) {
+                cinemaHudHidden = false;
+                document.exitFullscreen().catch(() => {});
+                return;
+            }
+            cinemaHudHidden = !cinemaHudHidden;
+            syncCinemaState();
+        }
+
+        function launchGameByIndex(idx) {
+            const game = games[idx];
+            if (!game) return;
+
+            if (autoPlay) stopAutoPlay(true);
+
+            cinemaHudHidden = false;
+            syncCinemaState();
+
+            const fallback = DEFAULT_GAMES.find(g => g.id === game.id)?.cover || DEFAULT_GAMES[0].cover;
+            const thumb = document.getElementById('launchThumb');
+            thumb.src = game.cover || fallback;
+            thumb.alt = game.title;
+
+            document.getElementById('launchIndex').textContent = formatIndex(idx);
+            document.getElementById('launchTitle').textContent = game.title;
+            document.getElementById('launchGenre').textContent = game.genre;
+            document.getElementById('launchDescription').textContent = game.description || '';
+            document.getElementById('launchPathLabel').textContent = game.path;
+            document.getElementById('launchNewTab').href = game.path;
+            document.getElementById('launchIframe').src = game.path;
+
+            const modal = document.getElementById('launcherModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function reloadGameIframe() {
+            const iframe = document.getElementById('launchIframe');
+            iframe.src = iframe.src;
+        }
+
+        function toggleLauncherFullscreen() {
+            const container = document.getElementById('launcherContainer');
+            if (!document.fullscreenElement) {
+                if (container.requestFullscreen) container.requestFullscreen().catch(() => {});
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function closeLauncher() {
+            cinemaHudHidden = false;
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            syncCinemaState();
+            const modal = document.getElementById('launcherModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('launchIframe').src = '';
+        }
+
+        function resetDefaults() {
+            games = [...DEFAULT_GAMES];
+            activeIndex = 0;
+            persistGames();
+            stopAutoPlay(true);
+            showToast('Lista restaurada');
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2200);
+        }
+
+        /* =========================================================
+           5. ATAJOS DE TECLADO, FULLSCREEN Y RUEDA DEL MOUSE
+           ========================================================= */
+        document.addEventListener('fullscreenchange', syncCinemaState);
+
+        document.addEventListener('keydown', (e) => {
+            const modal = document.getElementById('launcherModal');
+            const modalOpen = !modal.classList.contains('hidden');
+
+            if (e.key === 'Escape' && modalOpen) {
+                e.preventDefault();
+                closeLauncher();
+                return;
+            }
+
+            if (modalOpen) return;
+
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                stepGame(1);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                stepGame(-1);
+            } else if (e.key === 'Enter' && tag !== 'BUTTON' && tag !== 'A') {
+                e.preventDefault();
+                launchGameByIndex(activeIndex);
+            }
+        });
+
+        document.getElementById('sliderStack').addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaY) < 12 || wheelLock) return;
+            e.preventDefault();
+            wheelLock = true;
+            stepGame(e.deltaY > 0 ? 1 : -1);
+            setTimeout(() => {
+                wheelLock = false;
+            }, 180);
+        }, { passive: false });
+
+        document.getElementById('launcherModal').addEventListener('click', (e) => {
+            if (e.target.id === 'launcherModal') closeLauncher();
+        });
+
+        loadGames();
+        renderSlider();
+    </script>
+</body>
+</html>
