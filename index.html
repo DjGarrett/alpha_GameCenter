@@ -262,7 +262,7 @@
                 </button>
 
                 <span id="counterLabel" class="font-mono text-xs text-[#ff6ec7]">
-                    01 / 05
+                    01 / 06
                 </span>
             </div>
         </div>
@@ -352,7 +352,7 @@
                     Mostrar HUD
                 </button>
                 <button type="button" onclick="reloadGameIframe()" title="Recargar"
-                        class="px-2 py-1 rounded-full text-[11px] text-white hover:text-[#ff6ec7] transition-colors">
+                        class="px-2.5 py-1 rounded-full text-[11px] text-white hover:text-[#ff6ec7] transition-colors">
                     ↻
                 </button>
                 <button type="button" onclick="closeLauncher()" aria-label="Cerrar lanzador"
@@ -577,7 +577,7 @@
         /* =========================================================
            1. DATOS PRECARGADOS Y PERSISTENCIA EN localStorage
            ========================================================= */
-        const STORAGE_KEY = 'alpha_game_center_mono_v10';
+        const STORAGE_KEY = 'alpha_game_center_mono_v11';
 
         const DEFAULT_GAMES = [
             {
@@ -619,6 +619,14 @@
                 description: 'Combate de alto riesgo, lectura de patrones y exploración tensa adaptados al navegador.',
                 path: 'https://al45984joseamn.github.io/darksoulsHTML/',
                 cover: './imagenes/dark_souls.jpg'
+            },
+            {
+                id: 'project-accelerate',
+                title: 'Project αccelerate',
+                genre: 'Carreras / Arcade',
+                description: 'Velocidad y control en pista listos para lanzarse directo desde el navegador.',
+                path: 'https://djgarrett.github.io/project_accelerate/',
+                cover: './imagenes/accelerate.png'
             }
         ];
 
