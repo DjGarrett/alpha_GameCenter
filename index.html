@@ -6,10 +6,10 @@
     <title>αlpha game center</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Fuentes: Inter y JetBrains Mono para los índices -->
+    <!-- Fuentes: Inter, JetBrains Mono y Cormorant Garamond para títulos elegantes de fantasía -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
     <script>
         tailwind.config = {
@@ -18,6 +18,7 @@
                     fontFamily: {
                         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
                         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                        mystic: ['Cormorant Garamond', 'Georgia', 'serif'],
                     }
                 }
             }
@@ -34,6 +35,21 @@
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             min-height: 100vh;
             overflow-x: hidden;
+        }
+
+        /* Estilo tipográfico elegante y de fantasía sin forzar mayúsculas */
+        .secret-title-mystic {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-style: italic;
+            font-weight: 600;
+            font-variant-caps: normal;
+            text-transform: none;
+            letter-spacing: 0.04em;
+            background: linear-gradient(90deg, #ffffff 0%, #ffd6f0 55%, #d6b4ff 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 0 14px rgba(255, 110, 199, 0.35));
         }
 
         /* Canvas de partículas arcanas de fondo */
@@ -236,7 +252,7 @@
     <!-- CAPA DE PARTÍCULAS ARCANAS DE FANTASÍA -->
     <canvas id="fantasyParticles" aria-hidden="true"></canvas>
 
-    <!-- CONTENIDO PRINCIPAL: TÍTULO + TOGGLE + SLIDER VERTICAL -->
+    <!-- CONTENIDO PRINCIPAL: TÍTULO + TOGGLE + BUSCADOR + SLIDER VERTICAL -->
     <main class="flex-1 w-full max-w-4xl mx-auto px-5 sm:px-8 py-10 sm:py-14 flex flex-col items-center">
 
         <!-- Título principal y subtítulo -->
@@ -265,7 +281,24 @@
                     01 / 10
                 </span>
             </div>
+
+            <!-- Buscador para revelar entradas secretas -->
+            <div class="mt-4 relative">
+                <input id="secretSearchInput"
+                       type="search"
+                       autocomplete="off"
+                       spellcheck="false"
+                       placeholder="Buscar..."
+                       aria-label="Buscar juego"
+                       oninput="handleSecretSearch(this.value)"
+                       class="w-full px-4 py-2.5 rounded-xl bg-[#0e0e0e]/90 border border-white/10 focus:border-[#ff6ec7]/60 focus:outline-none text-xs sm:text-sm text-white placeholder-[#666666] transition-colors">
+            </div>
         </div>
+
+        <!-- Sección secreta (solo aparece al escribir el nombre exacto/coincidente, sin portada) -->
+        <section id="secretSection" class="hidden w-full max-w-[680px] mb-5" aria-label="Entrada secreta">
+            <!-- Renderizada dinámicamente por JavaScript -->
+        </section>
 
         <!-- Stack Vertical de Tarjetas (Slider) -->
         <div id="sliderStack" class="slider-stack" aria-label="Selector vertical de juegos">
@@ -310,7 +343,7 @@
             <!-- Barra superior del modal -->
             <div id="launcherHeader" class="px-4 sm:px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
                 <div class="min-w-0 flex items-center gap-3">
-                    <div class="w-12 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
+                    <div id="launchThumbWrap" class="w-12 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
                         <img id="launchThumb" src="" alt="" class="w-full h-full object-cover">
                     </div>
                     <span id="launchIndex" class="font-mono text-xs text-[#ff6ec7] border border-[#ff6ec7]/40 px-2 py-0.5 rounded">01</span>
@@ -577,7 +610,7 @@
         /* =========================================================
            1. DATOS PRECARGADOS Y PERSISTENCIA EN localStorage
            ========================================================= */
-        const STORAGE_KEY = 'alpha_game_center_mono_v17';
+        const STORAGE_KEY = 'alpha_game_center_mono_v21';
 
         const DEFAULT_GAMES = [
             {
@@ -662,6 +695,18 @@
             }
         ];
 
+        /* Entradas secretas: no aparecen en DEFAULT_GAMES ni en el contador */
+        const SECRET_GAMES = [
+            {
+                id: 'lunar-castle',
+                title: 'Castillo Lunar',
+                genre: 'Gestión Nocturna',
+                description: 'Simulador de gestión con corredor 2.5D, asignación de turnos, mejoras en seis alas, grimorio con rarezas SSR/SR/R y ciclos nocturnos a 1x o 2x.',
+                path: 'https://djgarrett.github.io/Lunar_Castle/',
+                aliases: ['castillo lunar', 'lunar castle', 'castillo', 'lunar']
+            }
+        ];
+
         let games = [];
         let activeIndex = 0;
         let autoPlay = false;
@@ -703,6 +748,14 @@
             }[ch]));
         }
 
+        function normalizeQuery(text) {
+            return String(text || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+        }
+
         function formatIndex(num) {
             return String(num + 1).padStart(2, '0');
         }
@@ -718,6 +771,99 @@
                          class="cover-img">
                 </div>
             `;
+        }
+
+        /* =========================================================
+           2B. BUSCADOR Y SECCIÓN SECRETA (SIN IMAGEN/PORTADA)
+           ========================================================= */
+        function handleSecretSearch(query) {
+            const section = document.getElementById('secretSection');
+            const q = normalizeQuery(query);
+
+            if (!q) {
+                section.classList.add('hidden');
+                section.innerHTML = '';
+                return;
+            }
+
+            const matches = SECRET_GAMES.filter(game => {
+                const titleMatch = normalizeQuery(game.title).includes(q);
+                const aliasMatch = Array.isArray(game.aliases) && game.aliases.some(a => normalizeQuery(a).includes(q));
+                return titleMatch || aliasMatch;
+            });
+
+            if (matches.length === 0) {
+                section.classList.add('hidden');
+                section.innerHTML = '';
+                return;
+            }
+
+            section.innerHTML = matches.map(game => `
+                <article class="game-card is-active p-5 sm:p-6">
+                    <div class="active-left-bar"></div>
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="min-w-0 flex-1">
+                            <h2 class="secret-title-mystic text-2xl sm:text-3xl truncate">
+                                ${escapeHtml(game.title)}
+                            </h2>
+                            <p class="text-xs sm:text-sm text-[#ff6ec7]/90 truncate mt-1">
+                                ${escapeHtml(game.genre)}
+                            </p>
+                            <p class="text-xs text-[#a0a0a0] mt-2 leading-relaxed">
+                                ${escapeHtml(game.description)}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="my-4 h-px w-full bg-white/10"></div>
+
+                    <div class="flex items-center gap-3 sm:gap-4">
+                        <button type="button" onclick="launchSecretGame('${escapeHtml(game.id)}')" aria-label="Jugar ${escapeHtml(game.title)}"
+                                class="play-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                        </button>
+                        <div class="flex-1 min-w-0 flex items-center justify-between gap-3 text-[11px]">
+                            <span class="text-white font-medium">Jugar ahora</span>
+                            <span class="font-mono text-[#666666] truncate max-w-[65%]">
+                                ${escapeHtml(game.path)}
+                            </span>
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+
+            section.classList.remove('hidden');
+        }
+
+        function launchSecretGame(id) {
+            const game = SECRET_GAMES.find(g => g.id === id);
+            if (!game) return;
+
+            if (autoPlay) stopAutoPlay(true);
+
+            cinemaHudHidden = false;
+            syncCinemaState();
+
+            document.getElementById('launchThumbWrap').classList.add('hidden');
+            document.getElementById('launchThumb').src = '';
+            document.getElementById('launchThumb').alt = '';
+
+            const launchTitle = document.getElementById('launchTitle');
+            launchTitle.classList.add('secret-title-mystic');
+            launchTitle.textContent = game.title;
+
+            document.getElementById('launchIndex').textContent = 'SECRET';
+            document.getElementById('launchGenre').textContent = game.genre;
+            document.getElementById('launchDescription').textContent = game.description || '';
+            document.getElementById('launchPathLabel').textContent = game.path;
+            document.getElementById('launchNewTab').href = game.path;
+            document.getElementById('launchIframe').src = game.path;
+
+            const modal = document.getElementById('launcherModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
         }
 
         function renderSlider() {
@@ -923,12 +1069,17 @@
             syncCinemaState();
 
             const fallback = DEFAULT_GAMES.find(g => g.id === game.id)?.cover || DEFAULT_GAMES[0].cover;
+            const thumbWrap = document.getElementById('launchThumbWrap');
             const thumb = document.getElementById('launchThumb');
+            thumbWrap.classList.remove('hidden');
             thumb.src = game.cover || fallback;
             thumb.alt = game.title;
 
+            const launchTitle = document.getElementById('launchTitle');
+            launchTitle.classList.remove('secret-title-mystic');
+            launchTitle.textContent = game.title;
+
             document.getElementById('launchIndex').textContent = formatIndex(idx);
-            document.getElementById('launchTitle').textContent = game.title;
             document.getElementById('launchGenre').textContent = game.genre;
             document.getElementById('launchDescription').textContent = game.description || '';
             document.getElementById('launchPathLabel').textContent = game.path;
@@ -964,6 +1115,7 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             document.getElementById('launchIframe').src = '';
+            document.getElementById('launchTitle').classList.remove('secret-title-mystic');
         }
 
         function resetDefaults() {
