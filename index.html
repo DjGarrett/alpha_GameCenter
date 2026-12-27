@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>αlpha game center</title>
+
+    <!-- Open Graph / Compartir en Discord, WhatsApp, etc. -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="αlpha game center">
+    <meta property="og:description" content="Colección interactiva de juegos HTML listos para jugar directo en el navegador.">
+    <meta property="og:image" content="./imagenes/AyakashiIMG.webp">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="αlpha game center">
+    <meta name="twitter:description" content="Colección interactiva de juegos HTML listos para jugar directo en el navegador.">
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Fuentes: Inter, JetBrains Mono, Cormorant Garamond y Mrs Saint Delafield para títulos especiales -->
@@ -195,6 +205,40 @@
             outline: none;
         }
 
+        /* Animación direccional al cambiar de juego */
+        @keyframes cardEnterNext {
+            from {
+                opacity: 0;
+                transform: translate3d(0, 14px, 0) scale(0.985);
+            }
+            to {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+        }
+        @keyframes cardEnterPrev {
+            from {
+                opacity: 0;
+                transform: translate3d(0, -14px, 0) scale(0.985);
+            }
+            to {
+                opacity: 1;
+                transform: translate3d(0, 0, 0) scale(1);
+            }
+        }
+        .game-card.is-active.enter-next {
+            animation: cardEnterNext 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .game-card.is-active.enter-prev {
+            animation: cardEnterPrev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .game-card.is-active.enter-next,
+            .game-card.is-active.enter-prev {
+                animation: none;
+            }
+        }
+
         /* Portada con filtro monocromático sutil para mantener cohesión */
         .cover-img {
             width: 100%;
@@ -308,33 +352,42 @@
                 Colección interactiva de juegos HTML
             </p>
 
-            <!-- Interruptor Toggle: Vista automática -->
+            <!-- Interruptor Toggle: Vista automática + Botón Aleatorio -->
             <div class="mt-5 flex items-center justify-between gap-4">
-                <button type="button" id="autoToggleBtn" onclick="toggleAutoPlay()"
-                        aria-pressed="false"
-                        class="inline-flex items-center gap-3 group focus:outline-none">
-                    <span id="autoToggleTrack" class="toggle-track">
-                        <span class="toggle-thumb"></span>
-                    </span>
-                    <span class="text-xs sm:text-sm text-[#a0a0a0] group-hover:text-white transition-colors">
-                        Vista automática
-                    </span>
-                </button>
+                <div class="flex items-center gap-4">
+                    <button type="button" id="autoToggleBtn" onclick="toggleAutoPlay()"
+                            aria-pressed="false"
+                            class="inline-flex items-center gap-3 group focus:outline-none">
+                        <span id="autoToggleTrack" class="toggle-track">
+                            <span class="toggle-thumb"></span>
+                        </span>
+                        <span class="text-xs sm:text-sm text-[#a0a0a0] group-hover:text-white transition-colors">
+                            Vista automática
+                        </span>
+                    </button>
+
+                    <button type="button" id="randomGameBtn" onclick="pickRandomGame()"
+                            title="Elegir juego aleatorio"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-[11px] text-[#a0a0a0] hover:text-[#ff6ec7] transition-colors">
+                        <span aria-hidden="true">🎲</span>
+                        <span>Aleatorio</span>
+                    </button>
+                </div>
 
                 <span id="counterLabel" class="font-mono text-xs text-[#ff6ec7]">
                     01 / 11
                 </span>
             </div>
 
-            <!-- Buscador para revelar entradas secretas -->
+            <!-- Buscador para juegos normales y entradas secretas -->
             <div class="mt-4 relative">
                 <input id="secretSearchInput"
                        type="search"
                        autocomplete="off"
                        spellcheck="false"
-                       placeholder="Buscar..."
+                       placeholder="Buscar juego o género..."
                        aria-label="Buscar juego"
-                       oninput="handleSecretSearch(this.value)"
+                       oninput="handleSearch(this.value)"
                        class="w-full px-4 py-2.5 rounded-xl bg-[#0e0e0e]/90 border border-white/10 focus:border-[#ff6ec7]/60 focus:outline-none text-xs sm:text-sm text-white placeholder-[#666666] transition-colors">
             </div>
         </div>
@@ -415,7 +468,7 @@
                        class="px-3 py-1.5 rounded-full bg-[#ff6ec7] text-black hover:bg-[#ff8ad2] text-xs font-semibold transition-colors">
                         Nueva pestaña ↗
                     </a>
-                    <button type="button" onclick="closeLauncher()" aria-label="Cerrar lanzador"
+                    <button type="button" id="closeLauncherBtn" onclick="closeLauncher()" aria-label="Cerrar lanzador"
                             class="w-8 h-8 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-white flex items-center justify-center text-sm transition-colors">
                         ✕
                     </button>
@@ -774,29 +827,44 @@
 
         let games = [];
         let activeIndex = 0;
+        let slideDirection = ''; // 'next' | 'prev' | ''
         let autoPlay = false;
         let autoTimer = null;
         let progressValue = 0;
         let toastTimeout = null;
         let wheelLock = false;
         let cinemaHudHidden = false;
+        let lastFocusedElement = null;
+        let randomSpinning = false;
         const AUTO_INTERVAL_MS = 5000;
         const PROGRESS_STEP_MS = 100;
 
         /* =========================================================
-           2. CARGA, GUARDADO Y RENDERIZADO DEL SLIDER
+           2. CARGA (CON MERGE), GUARDADO Y RENDERIZADO DEL SLIDER
            ========================================================= */
         function loadGames() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                games = raw ? JSON.parse(raw) : [...DEFAULT_GAMES];
-                if (!Array.isArray(games) || games.length === 0) {
+                const saved = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(saved) && saved.length > 0) {
+                    const defaultMap = new Map(DEFAULT_GAMES.map(g => [g.id, g]));
+                    const merged = saved
+                        .filter(g => g && g.id)
+                        .map(g => defaultMap.has(g.id) ? { ...defaultMap.get(g.id), ...g } : g);
+
+                    const savedIds = new Set(merged.map(g => g.id));
+                    for (const def of DEFAULT_GAMES) {
+                        if (!savedIds.has(def.id)) merged.push(def);
+                    }
+                    games = merged.length > 0 ? merged : [...DEFAULT_GAMES];
+                } else {
                     games = [...DEFAULT_GAMES];
                 }
             } catch {
                 games = [...DEFAULT_GAMES];
             }
             activeIndex = 0;
+            persistGames();
         }
 
         function persistGames() {
@@ -849,9 +917,9 @@
         }
 
         /* =========================================================
-           2B. BUSCADOR Y SECCIÓN SECRETA (SIN IMAGEN/PORTADA)
+           2B. BUSCADOR (SALTA A JUEGOS NORMALES Y REVELA SECRETOS)
            ========================================================= */
-        function handleSecretSearch(query) {
+        function handleSearch(query) {
             const section = document.getElementById('secretSection');
             const q = normalizeQuery(query);
 
@@ -861,61 +929,69 @@
                 return;
             }
 
-            const matches = SECRET_GAMES.filter(game => {
+            // 1. Buscar en entradas secretas
+            const secretMatches = SECRET_GAMES.filter(game => {
                 const titleMatch = normalizeQuery(game.title).includes(q);
                 const aliasMatch = Array.isArray(game.aliases) && game.aliases.some(a => normalizeQuery(a).includes(q));
                 return titleMatch || aliasMatch;
             });
 
-            if (matches.length === 0) {
+            if (secretMatches.length > 0) {
+                section.innerHTML = secretMatches.map(game => `
+                    <article class="game-card is-active p-5 sm:p-6">
+                        <div class="active-left-bar"></div>
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="min-w-0 flex-1">
+                                <h2 class="${escapeHtml(game.titleClass || 'text-xl sm:text-2xl font-bold text-white')}">
+                                    ${game.titleHtml ? game.titleHtml : escapeHtml(game.title)}
+                                </h2>
+                                <p class="text-xs sm:text-sm text-[#ff6ec7]/90 truncate mt-1">
+                                    ${escapeHtml(game.genre)}
+                                </p>
+                                <p class="text-xs text-[#a0a0a0] mt-2 leading-relaxed">
+                                    ${escapeHtml(game.description)}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="my-4 h-px w-full bg-white/10"></div>
+
+                        <div class="flex items-center gap-3 sm:gap-4">
+                            <button type="button" onclick="launchSecretGame('${escapeHtml(game.id)}')" aria-label="Jugar ${escapeHtml(game.title)}"
+                                    class="play-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z"/>
+                                </svg>
+                            </button>
+                            <div class="flex-1 min-w-0 flex items-center justify-between gap-3 text-[11px]">
+                                <span class="text-white font-medium">Jugar ahora</span>
+                                <span class="font-mono text-[#666666] truncate max-w-[65%]">
+                                    ${escapeHtml(game.path)}
+                                </span>
+                            </div>
+                        </div>
+                    </article>
+                `).join('');
+                section.classList.remove('hidden');
+            } else {
                 section.classList.add('hidden');
                 section.innerHTML = '';
-                return;
             }
 
-            section.innerHTML = matches.map(game => `
-                <article class="game-card is-active p-5 sm:p-6">
-                    <div class="active-left-bar"></div>
-                    <div class="flex items-start justify-between gap-4">
-                        <div class="min-w-0 flex-1">
-                            <h2 class="${escapeHtml(game.titleClass || 'text-xl sm:text-2xl font-bold text-white')}">
-                                ${game.titleHtml ? game.titleHtml : escapeHtml(game.title)}
-                            </h2>
-                            <p class="text-xs sm:text-sm text-[#ff6ec7]/90 truncate mt-1">
-                                ${escapeHtml(game.genre)}
-                            </p>
-                            <p class="text-xs text-[#a0a0a0] mt-2 leading-relaxed">
-                                ${escapeHtml(game.description)}
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="my-4 h-px w-full bg-white/10"></div>
-
-                    <div class="flex items-center gap-3 sm:gap-4">
-                        <button type="button" onclick="launchSecretGame('${escapeHtml(game.id)}')" aria-label="Jugar ${escapeHtml(game.title)}"
-                                class="play-btn w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-                            <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M8 5v14l11-7z"/>
-                            </svg>
-                        </button>
-                        <div class="flex-1 min-w-0 flex items-center justify-between gap-3 text-[11px]">
-                            <span class="text-white font-medium">Jugar ahora</span>
-                            <span class="font-mono text-[#666666] truncate max-w-[65%]">
-                                ${escapeHtml(game.path)}
-                            </span>
-                        </div>
-                    </div>
-                </article>
-            `).join('');
-
-            section.classList.remove('hidden');
+            // 2. Saltar al primer juego normal que coincida en título o género
+            const normalIdx = games.findIndex(game =>
+                normalizeQuery(game.title).includes(q) || normalizeQuery(game.genre).includes(q)
+            );
+            if (normalIdx !== -1 && normalIdx !== activeIndex) {
+                selectGame(normalIdx);
+            }
         }
 
         function launchSecretGame(id) {
             const game = SECRET_GAMES.find(g => g.id === id);
             if (!game) return;
 
+            lastFocusedElement = document.activeElement;
             if (autoPlay) stopAutoPlay(true);
 
             cinemaHudHidden = false;
@@ -944,6 +1020,7 @@
             const modal = document.getElementById('launcherModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            document.getElementById('closeLauncherBtn')?.focus();
         }
 
         function renderSlider() {
@@ -956,6 +1033,7 @@
             document.getElementById('counterLabel').textContent = `${formatIndex(activeIndex)} / ${String(total).padStart(2, '0')}`;
 
             const visibleCount = Math.min(4, total);
+            const enterClass = slideDirection === 'prev' ? 'enter-prev' : slideDirection === 'next' ? 'enter-next' : '';
             let html = '';
 
             for (let offset = 0; offset < visibleCount; offset++) {
@@ -966,7 +1044,7 @@
 
                 if (isActive) {
                     html += `
-                        <article class="game-card is-active p-5 sm:p-6">
+                        <article class="game-card is-active ${enterClass} p-5 sm:p-6">
                             <div class="active-left-bar"></div>
 
                             <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -1007,13 +1085,20 @@
 
                                 <div class="flex-1 min-w-0 flex flex-col gap-1.5">
                                     <div class="flex items-center justify-between gap-3 text-[11px]">
-                                        <span class="text-white font-medium">Jugar ahora</span>
-                                        <span class="font-mono text-[#666666] truncate max-w-[60%]">
+                                        <div class="flex items-center gap-2.5">
+                                            <span class="text-white font-medium">Jugar ahora</span>
+                                            <button type="button" onclick="shareGameLink('${escapeHtml(game.id)}')"
+                                                    title="Copiar enlace directo a este juego"
+                                                    class="px-2 py-0.5 rounded-full border border-white/15 hover:border-[#ff6ec7]/60 text-[10px] text-[#a0a0a0] hover:text-[#ff6ec7] transition-colors">
+                                                Compartir ↗
+                                            </button>
+                                        </div>
+                                        <span class="font-mono text-[#666666] truncate max-w-[50%]">
                                             ${escapeHtml(game.path)}
                                         </span>
                                     </div>
                                     <div class="progress-track">
-                                        <div id="activeProgressFill" class="progress-fill" style="width: ${autoPlay ? progressValue : 100}%;"></div>
+                                        <div id="activeProgressFill" class="progress-fill" style="width: ${autoPlay ? progressValue : 0}%;"></div>
                                     </div>
                                 </div>
                             </div>
@@ -1049,6 +1134,7 @@
             }
 
             stack.innerHTML = html;
+            slideDirection = '';
         }
 
         function handleCardKeydown(event, idx) {
@@ -1059,12 +1145,15 @@
         }
 
         function selectGame(idx) {
+            if (idx === activeIndex) return;
+            slideDirection = idx > activeIndex ? 'next' : 'prev';
             activeIndex = idx;
             progressValue = 0;
             renderSlider();
         }
 
         function stepGame(delta) {
+            slideDirection = delta >= 0 ? 'next' : 'prev';
             activeIndex = (activeIndex + delta + games.length) % games.length;
             progressValue = 0;
             renderSlider();
@@ -1143,6 +1232,7 @@
             const game = games[idx];
             if (!game) return;
 
+            lastFocusedElement = document.activeElement;
             if (autoPlay) stopAutoPlay(true);
 
             cinemaHudHidden = false;
@@ -1171,6 +1261,7 @@
             const modal = document.getElementById('launcherModal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+            document.getElementById('closeLauncherBtn')?.focus();
         }
 
         function reloadGameIframe() {
@@ -1199,11 +1290,17 @@
             document.getElementById('launchIframe').src = '';
             const launchTitle = document.getElementById('launchTitle');
             launchTitle.className = 'text-sm sm:text-base font-semibold text-white truncate';
+
+            if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+                lastFocusedElement.focus();
+                lastFocusedElement = null;
+            }
         }
 
         function resetDefaults() {
             games = [...DEFAULT_GAMES];
             activeIndex = 0;
+            slideDirection = '';
             persistGames();
             stopAutoPlay(true);
             showToast('Lista restaurada');
@@ -1265,7 +1362,62 @@
             if (e.target.id === 'launcherModal') closeLauncher();
         });
 
+        /* =========================================================
+           6. DESCUBRIMIENTO: ALEATORIO, COMPARTIR Y ?game=...
+           ========================================================= */
+        function pickRandomGame() {
+            if (randomSpinning || games.length < 2) return;
+            if (autoPlay) stopAutoPlay(true);
+
+            randomSpinning = true;
+            const targetIdx = (() => {
+                let next = Math.floor(Math.random() * games.length);
+                if (next === activeIndex) next = (next + 1) % games.length;
+                return next;
+            })();
+
+            let steps = 8 + Math.floor(Math.random() * 5);
+            const spin = () => {
+                if (steps > 0) {
+                    stepGame(1);
+                    steps--;
+                    setTimeout(spin, 65 + (12 - steps) * 8);
+                } else {
+                    selectGame(targetIdx);
+                    randomSpinning = false;
+                    showToast(`Seleccionado: ${games[targetIdx].title}`);
+                }
+            };
+            spin();
+        }
+
+        function shareGameLink(gameId) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('game', gameId);
+            const shareUrl = url.toString();
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl)
+                    .then(() => showToast('Enlace copiado al portapapeles'))
+                    .catch(() => showToast(shareUrl));
+            } else {
+                showToast(shareUrl);
+            }
+        }
+
+        function applyGameFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const gameId = params.get('game');
+            if (!gameId) return;
+
+            const foundIdx = games.findIndex(g => g.id === gameId);
+            if (foundIdx !== -1) {
+                activeIndex = foundIdx;
+            }
+        }
+
         loadGames();
+        applyGameFromUrl();
         renderSlider();
     </script>
 </body>
