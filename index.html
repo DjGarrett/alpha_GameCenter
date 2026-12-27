@@ -206,6 +206,14 @@
         .game-card.is-active .cover-img {
             filter: grayscale(10%) contrast(1.08);
         }
+        .cover-img.is-contain {
+            object-fit: contain;
+            padding: 8px;
+            filter: none;
+        }
+        .game-card.is-active .cover-img.is-contain {
+            filter: none;
+        }
 
         /* Botón Play circular translúcido con acento rosa */
         .play-btn {
@@ -314,7 +322,7 @@
                 </button>
 
                 <span id="counterLabel" class="font-mono text-xs text-[#ff6ec7]">
-                    01 / 10
+                    01 / 11
                 </span>
             </div>
 
@@ -379,7 +387,7 @@
             <!-- Barra superior del modal -->
             <div id="launcherHeader" class="px-4 sm:px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
                 <div class="min-w-0 flex items-center gap-3">
-                    <div id="launchThumbWrap" class="w-12 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
+                    <div id="launchThumbWrap" class="w-14 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
                         <img id="launchThumb" src="" alt="" class="w-full h-full object-cover">
                     </div>
                     <span id="launchIndex" class="font-mono text-xs text-[#ff6ec7] border border-[#ff6ec7]/40 px-2 py-0.5 rounded">01</span>
@@ -646,7 +654,7 @@
         /* =========================================================
            1. DATOS PRECARGADOS Y PERSISTENCIA EN localStorage
            ========================================================= */
-        const STORAGE_KEY = 'alpha_game_center_mono_v23';
+        const STORAGE_KEY = 'alpha_game_center_mono_v25';
 
         const DEFAULT_GAMES = [
             {
@@ -728,6 +736,16 @@
                 description: 'Bullet heaven de folclore japonés con 16 espíritus, oleadas infinitas hasta la 100, jefes cada 5 y 10 oleadas, mejoras por ascensión y ataques especiales.',
                 path: 'https://djgarrett.github.io/dimension_yokai/',
                 cover: './imagenes/Dimensión_Yokai.png'
+            },
+            {
+                id: 'math-master',
+                title: 'MathMaster',
+                genre: 'Educativo / Matemáticas',
+                description: 'Pon a prueba tu agilidad mental resolviendo retos y operaciones matemáticas directamente desde el navegador.',
+                path: 'https://djgarrett.github.io/math_master/',
+                cover: './imagenes/MathMaster.png',
+                coverFit: 'contain',
+                coverBg: 'bg-[#f4f6f8]'
             }
         ];
 
@@ -807,15 +825,25 @@
             return String(num + 1).padStart(2, '0');
         }
 
+        function getGameMeta(game) {
+            const defaults = DEFAULT_GAMES.find(g => g.id === game.id) || {};
+            return {
+                cover: game.cover || defaults.cover || DEFAULT_GAMES[0].cover,
+                coverFit: game.coverFit || defaults.coverFit || 'cover',
+                coverBg: game.coverBg || defaults.coverBg || 'bg-[#141414]'
+            };
+        }
+
         function renderCoverImg(game, sizeClass) {
-            const fallback = DEFAULT_GAMES.find(g => g.id === game.id)?.cover || DEFAULT_GAMES[0].cover;
-            const src = escapeHtml(game.cover || fallback);
+            const meta = getGameMeta(game);
+            const isContain = meta.coverFit === 'contain';
+            const src = escapeHtml(meta.cover);
             const alt = escapeHtml(game.title);
             return `
-                <div class="${sizeClass} rounded-xl overflow-hidden border border-white/15 shrink-0 bg-[#141414]">
+                <div class="${sizeClass} rounded-xl overflow-hidden border border-white/15 shrink-0 ${escapeHtml(meta.coverBg)}">
                     <img src="${src}" alt="${alt}" loading="lazy"
-                         onerror="this.onerror=null;this.src='${escapeHtml(fallback)}';"
-                         class="cover-img">
+                         onerror="this.onerror=null;this.src='${escapeHtml(DEFAULT_GAMES[0].cover)}';"
+                         class="cover-img ${isContain ? 'is-contain' : ''}">
                 </div>
             `;
         }
@@ -1120,11 +1148,13 @@
             cinemaHudHidden = false;
             syncCinemaState();
 
-            const fallback = DEFAULT_GAMES.find(g => g.id === game.id)?.cover || DEFAULT_GAMES[0].cover;
+            const meta = getGameMeta(game);
+            const isContain = meta.coverFit === 'contain';
             const thumbWrap = document.getElementById('launchThumbWrap');
             const thumb = document.getElementById('launchThumb');
-            thumbWrap.classList.remove('hidden');
-            thumb.src = game.cover || fallback;
+            thumbWrap.className = `w-14 h-10 rounded-lg overflow-hidden border border-white/15 shrink-0 ${meta.coverBg}`;
+            thumb.className = isContain ? 'w-full h-full object-contain p-1' : 'w-full h-full object-cover';
+            thumb.src = meta.cover;
             thumb.alt = game.title;
 
             const launchTitle = document.getElementById('launchTitle');
