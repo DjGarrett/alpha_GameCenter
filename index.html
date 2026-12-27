@@ -6,10 +6,10 @@
     <title>αlpha game center</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Fuentes: Inter, JetBrains Mono y Cormorant Garamond para títulos elegantes de fantasía -->
+    <!-- Fuentes: Inter, JetBrains Mono, Cormorant Garamond y Mrs Saint Delafield para títulos especiales -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Mrs+Saint+Delafield&display=swap" rel="stylesheet">
 
     <script>
         tailwind.config = {
@@ -19,6 +19,7 @@
                         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
                         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
                         mystic: ['Cormorant Garamond', 'Georgia', 'serif'],
+                        script: ['Mrs Saint Delafield', 'cursive'],
                     }
                 }
             }
@@ -37,7 +38,7 @@
             overflow-x: hidden;
         }
 
-        /* Estilo tipográfico elegante y de fantasía sin forzar mayúsculas */
+        /* Estilo tipográfico elegante y de fantasía para Castillo Lunar */
         .secret-title-mystic {
             font-family: 'Cormorant Garamond', Georgia, serif;
             font-style: italic;
@@ -50,6 +51,41 @@
             background-clip: text;
             color: transparent;
             filter: drop-shadow(0 0 14px rgba(255, 110, 199, 0.35));
+        }
+
+        /* Estilo replicado para Project | αccelerate: Splitstream */
+        .splitstream-title {
+            font-family: 'Inter', system-ui, sans-serif;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            line-height: 1.15;
+        }
+        .splitstream-bar {
+            display: inline-block;
+            width: 3px;
+            height: 0.95em;
+            background-color: #ffffff;
+            margin: 0 0.2rem;
+            border-radius: 1px;
+        }
+        .splitstream-alpha {
+            color: #d4d4d8;
+            font-weight: 700;
+        }
+        .splitstream-script {
+            font-family: 'Mrs Saint Delafield', cursive;
+            font-weight: 400;
+            color: #e53935;
+            font-size: 1.65em;
+            letter-spacing: 0.01em;
+            line-height: 0.88;
+            margin-left: 0.25rem;
+            text-shadow: 0 0 14px rgba(229, 57, 53, 0.35);
         }
 
         /* Canvas de partículas arcanas de fondo */
@@ -296,7 +332,7 @@
         </div>
 
         <!-- Sección secreta (solo aparece al escribir el nombre exacto/coincidente, sin portada) -->
-        <section id="secretSection" class="hidden w-full max-w-[680px] mb-5" aria-label="Entrada secreta">
+        <section id="secretSection" class="hidden w-full max-w-[680px] mb-5 flex flex-col gap-4" aria-label="Entradas secretas">
             <!-- Renderizada dinámicamente por JavaScript -->
         </section>
 
@@ -610,7 +646,7 @@
         /* =========================================================
            1. DATOS PRECARGADOS Y PERSISTENCIA EN localStorage
            ========================================================= */
-        const STORAGE_KEY = 'alpha_game_center_mono_v21';
+        const STORAGE_KEY = 'alpha_game_center_mono_v23';
 
         const DEFAULT_GAMES = [
             {
@@ -703,7 +739,18 @@
                 genre: 'Gestión Nocturna',
                 description: 'Simulador de gestión con corredor 2.5D, asignación de turnos, mejoras en seis alas, grimorio con rarezas SSR/SR/R y ciclos nocturnos a 1x o 2x.',
                 path: 'https://djgarrett.github.io/Lunar_Castle/',
+                titleClass: 'secret-title-mystic text-2xl sm:text-3xl',
                 aliases: ['castillo lunar', 'lunar castle', 'castillo', 'lunar']
+            },
+            {
+                id: 'project-accelerate-splitstream',
+                title: 'Project | αccelerate: Splitstream',
+                titleHtml: '<span class="splitstream-title">Project<span class="splitstream-bar" aria-hidden="true"></span><span class="splitstream-alpha">α</span>ccelerate:<span class="splitstream-script">Splitstream</span></span>',
+                genre: 'Carreras / Arcade',
+                description: 'Entrega secreta de la serie Project αccelerate centrada en velocidad y competición directa desde el navegador.',
+                path: 'https://djgarrett.github.io/project_accelerate_split/',
+                titleClass: 'text-xl sm:text-2xl',
+                aliases: ['project accelerate splitstream', 'splitstream', 'project accelerate split', 'split']
             }
         ];
 
@@ -803,8 +850,8 @@
                     <div class="active-left-bar"></div>
                     <div class="flex items-start justify-between gap-4">
                         <div class="min-w-0 flex-1">
-                            <h2 class="secret-title-mystic text-2xl sm:text-3xl truncate">
-                                ${escapeHtml(game.title)}
+                            <h2 class="${escapeHtml(game.titleClass || 'text-xl sm:text-2xl font-bold text-white')}">
+                                ${game.titleHtml ? game.titleHtml : escapeHtml(game.title)}
                             </h2>
                             <p class="text-xs sm:text-sm text-[#ff6ec7]/90 truncate mt-1">
                                 ${escapeHtml(game.genre)}
@@ -851,8 +898,13 @@
             document.getElementById('launchThumb').alt = '';
 
             const launchTitle = document.getElementById('launchTitle');
-            launchTitle.classList.add('secret-title-mystic');
-            launchTitle.textContent = game.title;
+            launchTitle.className = 'text-sm sm:text-base font-semibold text-white truncate';
+            if (game.titleHtml) {
+                launchTitle.innerHTML = game.titleHtml;
+            } else {
+                launchTitle.classList.add('secret-title-mystic');
+                launchTitle.textContent = game.title;
+            }
 
             document.getElementById('launchIndex').textContent = 'SECRET';
             document.getElementById('launchGenre').textContent = game.genre;
@@ -1076,7 +1128,7 @@
             thumb.alt = game.title;
 
             const launchTitle = document.getElementById('launchTitle');
-            launchTitle.classList.remove('secret-title-mystic');
+            launchTitle.className = 'text-sm sm:text-base font-semibold text-white truncate';
             launchTitle.textContent = game.title;
 
             document.getElementById('launchIndex').textContent = formatIndex(idx);
@@ -1115,7 +1167,8 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             document.getElementById('launchIframe').src = '';
-            document.getElementById('launchTitle').classList.remove('secret-title-mystic');
+            const launchTitle = document.getElementById('launchTitle');
+            launchTitle.className = 'text-sm sm:text-base font-semibold text-white truncate';
         }
 
         function resetDefaults() {
